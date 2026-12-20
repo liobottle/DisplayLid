@@ -4,7 +4,7 @@ English · [中文](README.md) · [GPL-3.0-only](LICENSE)
 
 Use a MacBook with the lid closed on battery power. **While a monitor is connected, keep your idle display timers or set both to Never.** DisplayLid restores normal sleep when the last external monitor disconnects. If the lid stays closed, it also requests sleep after confirming the disconnection.
 
-**[Download DisplayLid 1.2.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/DisplayLid-1.2.0-arm64.dmg)** · [SHA-256 checksum](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt)
+**[Download DisplayLid 1.2.1 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.2.1/DisplayLid-1.2.1-arm64.dmg)** · [SHA-256 checksum](https://github.com/liobottle/DisplayLid/releases/download/v1.2.1/SHA256SUMS.txt)
 
 | Condition | System sleep policy |
 | --- | --- |
@@ -20,7 +20,7 @@ Use a MacBook with the lid closed on battery power. **While a monitor is connect
 
 For Apple Silicon MacBooks running macOS 13 or later. Available in English and Simplified Chinese.
 
-This build has no Developer ID signature or Apple notarization. Check the source and [checksum](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt) before installing. If you cannot verify the source, do not proceed. See [Apple’s safety guidance](https://support.apple.com/en-us/102445).
+This build has no Developer ID signature or Apple notarization. Check the source and [checksum](https://github.com/liobottle/DisplayLid/releases/download/v1.2.1/SHA256SUMS.txt) before installing. If you cannot verify the source, do not proceed. See [Apple’s safety guidance](https://support.apple.com/en-us/102445).
 
 1. Open the DMG and drag **DisplayLid** into **Applications** without renaming it. If upgrading, open the lid and quit the previous menu app before replacing it.
 2. Eject the disk image and open DisplayLid from Applications.
@@ -35,7 +35,9 @@ This build has no Developer ID signature or Apple notarization. Check the source
 3. Choose **Enable** for a new installation. If upgrading from 1.0 or 1.1, keep the lid open and click **Update**. If you dismissed the prompt, choose **Update background service** from the menu. Approve the administrator prompt.
 4. Connect a physical monitor, keyboard and pointing device, then disconnect the charger. Click the display icon in the menu bar. Once it shows **Keeping Mac awake**, you can close the lid. Reopen the app after logging in if the icon is missing.
 
-## Idle display timers · v1.2.0
+**Help and upgrades from 1.2.0** — Help opens only when you choose **How it works** in the display menu. Press Esc or click Close to dismiss it. To upgrade from 1.2.0, quit the menu app, replace it and reopen it. Keep the background service installed.
+
+## Idle display timers
 
 Click the display icon in the menu bar and look under **Turn display off when idle · Monitor connected**.
 

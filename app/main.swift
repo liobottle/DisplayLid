@@ -67,7 +67,41 @@ func adminScript(_ enable: Bool, _ upgrade: Bool = false) -> NSAppleScript? {
     return NSAppleScript(source: "do shell script \"\(escaped)\" with administrator privileges with prompt \"\(prompt)\"")
 }
 
+// Help is a single, modeless window. Only the menu action presents it.
+final class HelpPanel: NSPanel {
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
+                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        title = t("DisplayLid · How it works", "DisplayLid · 使用说明")
+        isReleasedWhenClosed = false
+        isRestorable = false
+        hidesOnDeactivate = false
+        let text = t(
+            "On battery with a physical monitor connected, DisplayLid keeps the Mac awake even with the lid open. Unplug the monitor or dock before packing your Mac.\n\nChoose Never to keep displays on while a monitor is connected. Unplug it or select Keep original settings to restore both timers.\n\nQuitting the menu app leaves the service running. To uninstall, open the lid, choose Disable and remove service, then quit and delete the app.",
+            "电池供电且连接实体外接屏时，开盖和合盖都会阻止系统睡眠。装包前请断开显示器或扩展坞，确认电脑已睡眠。\n\n选择“永不”会将电池和接电两项熄屏计时都设为永不。拔掉最后一台显示器或选择“保留原设置”后，两项分别恢复。\n\n退出菜单栏应用后，后台服务仍会运行。卸载前请开盖，选择“停用并移除服务”，再退出并删除应用。")
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.font = .systemFont(ofSize: 14)
+        label.preferredMaxLayoutWidth = 392
+        let height = ceil(label.intrinsicContentSize.height) + 8
+        setContentSize(NSSize(width: 440, height: height + 94))
+        label.frame = NSRect(x: 24, y: 70, width: 392, height: height)
+        contentView?.addSubview(label)
+        let dismiss = NSButton(title: t("Close", "关闭"), target: self, action: #selector(performClose(_:)))
+        dismiss.bezelStyle = .rounded
+        dismiss.frame = NSRect(x: 318, y: 16, width: 104, height: 34)
+        dismiss.keyEquivalent = "\r"
+        contentView?.addSubview(dismiss)
+        center()
+    }
+
+    override func cancelOperation(_ sender: Any?) { close() }
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { close() } else { super.keyDown(with: event) }
+    }
+}
+
 class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private lazy var helpPanel = HelpPanel()
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
     let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -82,7 +116,8 @@ class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.image = NSImage(systemSymbolName: "display", accessibilityDescription: "DisplayLid")
         if item.button?.image == nil { item.button?.title = "DL" }
         menu.delegate = self
-        menu.addItem(withTitle: "DisplayLid  1.2.0", action: nil, keyEquivalent: "")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        menu.addItem(withTitle: "DisplayLid  \(version)", action: nil, keyEquivalent: "")
         menu.addItem(state)
         menu.addItem(screen)
         menu.addItem(.separator())
@@ -102,22 +137,26 @@ class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: t("Quit menu only", "仅退出菜单栏应用"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         refresh()
+        handleLaunch(inApplications: inApplications, installed: installed, needsUpdate: needsUpdate, legacy: legacy)
+    }
+
+    func handleLaunch(inApplications: Bool, installed: Bool, needsUpdate: Bool, legacy: Bool) {
         if !inApplications {
             alert(t("Drag DisplayLid to Applications", "请将 DisplayLid 拖入“应用程序”"),
                   t("Open DisplayLid from Applications to set up the service.", "请从“应用程序”打开 DisplayLid，再启用后台服务。"))
             NSApp.terminate(nil)
-        } else if !installed && !legacy {
-            change()
+        } else if !installed {
+            if legacy { warnLegacy() } else { change() }
         } else if needsUpdate {
             upgradeService()
-        } else { info() }
+        }
     }
 
     var inApplications: Bool { Bundle.main.bundleURL.path == "/Applications/DisplayLid.app" }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { info() }
-        return true
+        // A reopen event can arrive while a setup prompt is active.
+        return false
     }
     func menuWillOpen(_ menu: NSMenu) { refresh() }
     func refresh() {
@@ -184,15 +223,13 @@ class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return a.runModal() == .alertFirstButtonReturn
     }
 
+    func warnLegacy() {
+        alert(state.title, t("Remove the prototype using its original uninstaller before enabling this version.", "请先使用原来的卸载脚本移除早期服务，再启用此版本。"))
+    }
+
     @objc func info() {
-        refresh()
-        if legacy && !installed {
-            alert(state.title, t("Remove the prototype using its original uninstaller before enabling this version.", "请先使用原来的卸载脚本移除早期服务，再启用此版本。"))
-            return
-        }
-        alert("DisplayLid · " + state.title, t(
-            "By default, display timers are unchanged. Never sets both idle display timers to Never while a monitor is connected. Disconnect it or select Keep original settings to restore them. System sleep and password requirements are managed separately. The service runs at startup even if you quit the menu. Disconnect the dock before packing your Mac. To uninstall, open the lid, disable and remove the service, quit the menu, then move DisplayLid to the Trash.",
-            "默认保留显示器关闭计时。选择“永不”后，连接外接屏期间，电池和接电两项都设为永不。断开最后一台外接屏或改回“保留原设置”即恢复。此选项不改变合盖睡眠策略和密码要求。后台服务随系统启动，退出菜单栏后仍会运行。装包前请拔掉扩展坞。卸载时先开盖，选“停用并移除服务”，退出菜单栏应用，再将 DisplayLid 移到废纸篓。"))
+        NSApp.activate(ignoringOtherApps: true)
+        helpPanel.makeKeyAndOrderFront(nil)
     }
 
     @objc func upgradeService() {
@@ -211,7 +248,7 @@ class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard inApplications else { return }
         let enable = !installed
         let s = readStatus()
-        if enable && legacy { info(); return }
+        if enable && legacy { warnLegacy(); return }
         if enable && (s.isEmpty || s["sleepDisabled"] == 1) {
             alert(t("Cannot enable DisplayLid", "暂时无法启用"), t("Check the helper and quit other sleep managers first.", "请检查应用是否完整，并先退出其他防睡眠工具。"))
             return
@@ -237,11 +274,13 @@ class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let e = error {
             if (e[NSAppleScript.errorNumber] as? Int) == -128 { return }
             alert(t("Service change failed", "服务操作失败"), e[NSAppleScript.errorMessage] as? String ?? "DisplayLid")
-        } else if enable { info() }
-        else { alert(t("Service removed", "服务已移除"), t("Quit the menu before moving DisplayLid to the Trash.", "若要卸载应用，请退出菜单栏应用后将 DisplayLid 移到废纸篓。")) }
+        } else if !enable { alert(t("Service removed", "服务已移除"), t("Quit the menu before moving DisplayLid to the Trash.", "若要卸载应用，请退出菜单栏应用后将 DisplayLid 移到废纸篓。")) }
     }
 }
 
+#if HELP_PANEL_TEST
+runHelpPanelTests()
+#else
 if CommandLine.arguments.contains("--check") {
     guard !readStatus().isEmpty else { exit(1) }
     for (enable, upgrade) in [(true, false), (true, true), (false, false)] {
@@ -258,3 +297,4 @@ let app = NSApplication.shared
 let controller = MenuController()
 app.delegate = controller
 app.run()
+#endif

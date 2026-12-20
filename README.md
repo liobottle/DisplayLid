@@ -4,7 +4,7 @@
 
 MacBook 不插电也能合盖使用外接屏。**连接外接屏时，可保留原来的熄屏时间，也可让电池和接电两种模式都永不自动熄屏。** 拔掉最后一台外接显示器，DisplayLid 会恢复系统睡眠。如果这时盖子仍然合着，它还会在确认断开后请求 Mac 睡眠。
 
-**[下载 DisplayLid 1.2.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/DisplayLid-1.2.0-arm64.dmg)** · [SHA-256 校验值](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt)
+**[下载 DisplayLid 1.2.1 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.2.1/DisplayLid-1.2.1-arm64.dmg)** · [SHA-256 校验值](https://github.com/liobottle/DisplayLid/releases/download/v1.2.1/SHA256SUMS.txt)
 
 | 当前状态 | 系统睡眠策略 |
 | --- | --- |
@@ -20,7 +20,7 @@ MacBook 不插电也能合盖使用外接屏。**连接外接屏时，可保留�
 
 适用于搭载 Apple 芯片的 MacBook，要求 macOS 13 或更高版本。支持简体中文和英文。
 
-本版未经 Developer ID 签名或 Apple 公证。请先核对来源和[校验值](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt)，无法确认可信时请勿安装。可参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。
+本版未经 Developer ID 签名或 Apple 公证。请先核对来源和[校验值](https://github.com/liobottle/DisplayLid/releases/download/v1.2.1/SHA256SUMS.txt)，无法确认可信时请勿安装。可参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。
 
 1. 打开 DMG，把 **DisplayLid** 拖到右侧的「应用程序」，保留原文件名。升级时请先开盖，退出旧版菜单栏应用，再替换。
 2. 推出磁盘映像，从「应用程序」打开 DisplayLid。
@@ -35,7 +35,9 @@ MacBook 不插电也能合盖使用外接屏。**连接外接屏时，可保留�
 3. 首次安装请选择「启用」。从 1.0 或 1.1 升级时，请保持开盖并点「更新」。若之前取消，可在菜单栏选择「更新后台服务」。按系统提示完成管理员授权。
 4. 接好实体外接屏和键鼠，用电池供电。点菜单栏的显示器图标，看到「正在阻止系统睡眠」后即可合盖。重新登录后如需显示图标，再次打开应用即可。
 
-## 连接外接屏时的显示器计时 · v1.2.0
+**使用说明与升级**　点菜单栏显示器图标 →「使用说明」即可查看，按 Esc 或点「关闭」即可退出。应用启动时不会自动弹出说明。从 1.2.0 升级只需退出菜单栏应用、替换并重新打开，保留原后台服务。
+
+## 连接外接屏时的显示器计时
 
 点菜单栏的显示器图标，在「连接外接屏时 · 不活跃时关闭显示器」下选择。
 

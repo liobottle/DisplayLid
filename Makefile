@@ -33,9 +33,9 @@ install: test
 uninstall:
 	/bin/sh scripts/service.sh uninstall
 
-VERSION := 1.2.0
+VERSION := 1.2.1
 DMGBUILD ?= dmgbuild
-.PHONY: app dmg
+.PHONY: app dmg test-help
 build/DisplayLid-arm64: src/main.m src/policy.h src/display.inc src/display.h | build
 	$(CC) $(FLAGS) -arch arm64 -mmacosx-version-min=13.0 -fobjc-arc -framework Foundation -framework IOKit $< -o $@
 	/usr/bin/codesign --force --sign - --identifier local.displaylid.agent $@
@@ -43,9 +43,13 @@ build/DisplayLid-arm64: src/main.m src/policy.h src/display.inc src/display.h | 
 app: test build/DisplayLid-arm64
 	/bin/bash packaging/app.sh $(VERSION)
 
+test-help: app
+	CLANG_MODULE_CACHE_PATH="$(CURDIR)/build/modules" swiftc -swift-version 5 -D HELP_PANEL_TEST app/main.swift tests/HelpPanel.swift build/Embedded.swift -o build/test-help
+	./build/test-help
+
 dmg: app
 	/bin/bash packaging/dmg.sh $(VERSION) "$(DMGBUILD)"
 
 clean:
-	rm -f build/DisplayLid build/test-policy build/test-display build/DisplayLid-arm64
+	rm -f build/test-help build/DisplayLid build/test-policy build/test-display build/DisplayLid-arm64
 	rm -rf build/DisplayLid.app build/DisplayLid.iconset build/dist

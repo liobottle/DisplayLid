@@ -19,7 +19,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/dmg-tools"
           "$RUNNER_TEMP/dmg-tools/bin/pip" install -r packaging/requirements.txt
-          make dmg DMGBUILD="$RUNNER_TEMP/dmg-tools/bin/dmgbuild"
+          make test-help dmg DMGBUILD="$RUNNER_TEMP/dmg-tools/bin/dmgbuild"
           version=$(awk '/^VERSION := / { print $3 }' Makefile)
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Copy application and test service lifecycle
