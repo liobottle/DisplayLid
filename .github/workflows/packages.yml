@@ -1,0 +1,36 @@
+name: macOS packages
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile, test and inspect both packages
+        run: |
+          make package
+          version=$(awk '/^VERSION := / { print $3 }' Makefile)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify on a disposable Mac
+        run: /bin/bash packaging/test-install.sh "$VERSION"
+      - name: Publish a tagged version
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "DisplayLid $VERSION · macOS 安装包 / macOS Installer" \
+            --notes-file "packaging/release-$VERSION.md" \
+            "build/packages/DisplayLid-$VERSION-arm64.pkg" \
+            "build/packages/DisplayLid-Uninstaller-$VERSION-arm64.pkg" \
+            build/packages/SHA256SUMS.txt

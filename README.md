@@ -14,7 +14,17 @@ MacBook 接上外接显示器后，即使用电池供电，也可以合盖继续
 > [!IMPORTANT]
 > 服务通过 `pmset` 控制**整台 Mac** 的睡眠。只要满足条件，开盖时也会生效，手动睡眠可能暂时不可用。它保留原来的闲置熄屏和锁屏时间。收进包里前请拔掉显示器或扩展坞，确认 Mac 可以睡眠。
 
-## 先检查这台 Mac
+## 直接安装
+
+**[下载 macOS 安装包](https://github.com/liobottle/DisplayLid/releases/download/v1.0.0/DisplayLid-1.0.0-arm64.pkg)** · [卸载包](https://github.com/liobottle/DisplayLid/releases/download/v1.0.0/DisplayLid-Uninstaller-1.0.0-arm64.pkg) · [版本说明和校验值](https://github.com/liobottle/DisplayLid/releases/tag/v1.0.0)
+
+安装包面向 Apple 芯片 MacBook，最低系统版本为 macOS 13。先卸载旧版本，登录要使用的账户，双击安装包并按提示授权。安装器提供简体中文和英文。服务安装后自动在后台运行，无需 Xcode、终端或重启，也没有应用图标。
+
+两个包均未经 Developer ID 签名或 Apple 公证，macOS 可能会拦截。请核对来源和校验值，参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。若无法确认来源，请勿安装。
+
+接好外接屏和键鼠，拔掉充电器，合盖测试。需要移除时，请开盖运行 **DisplayLid-Uninstaller**，在系统安装器里点按“安装”即可执行卸载。下面的编译步骤仅供希望从源码安装或检查硬件状态的用户使用。
+
+## 从源码检查兼容性
 
 适用于配备 Apple 芯片的 MacBook。需要 Xcode 或 Command Line Tools。原型在 M4 MacBook Air、macOS 27.3 上实测过电池合盖和开盖拔屏。其他机型、系统版本和扩展坞的兼容性有待验证。
 
@@ -37,7 +47,7 @@ external=1 ac=0 battery=80 lidClosed=0 hot=0 console=1 eligible=1 sleepDisabled=
 - `eligible=1` 表示当前用户满足启用条件。硬件读数为 `-1` 表示无法确认。
 - `sleepDisabled` 是系统实际开关，`owned` 表示本服务是否记录了需要撤销的更改。若前者为 1、后者为 0，请检查其他防睡眠工具。
 
-## 安装与验证
+## 从源码安装与验证
 
 重新接好外接屏，用当前桌面用户运行以下命令。安装脚本会自行调用 `sudo`，无需给 `make` 加上 `sudo`。授权前可先阅读[安装脚本](scripts/service.sh)和[服务源码](src/main.m)。
 
@@ -50,7 +60,7 @@ make status
 
 服务随系统启动，仅为安装时的桌面用户启用。它不联网，不修改 sudoers。更新前请先用原版本卸载，避免多份服务同时控制同一个开关。
 
-## 卸载与故障恢复
+## 命令行卸载与故障恢复
 
 ```sh
 make uninstall
@@ -77,6 +87,10 @@ sudo pmset -a disablesleep 0
 | `/private/var/db/local.displaylid.agent.active` | 记录待恢复的更改，供重启或卸载时检查 |
 
 [自动测试](tests/policy.c)覆盖 33,372 组输入和断开、重连、开盖、恢复等状态切换。测试不会更改电源设置，也无法代替真机合盖测试。
+
+## 构建安装包
+
+运行 `make package`，在 `build/packages/` 中获取安装包、卸载包和 SHA-256 校验文件。构建过程不会安装服务。[打包脚本](packaging/build.sh)会解包比对可执行文件、安装脚本和双语资源。
 
 ## 许可证
 
