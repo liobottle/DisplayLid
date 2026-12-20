@@ -29,16 +29,19 @@ install: test
 uninstall:
 	/bin/sh scripts/service.sh uninstall
 
-clean:
-	rm -f build/DisplayLid build/test-policy build/DisplayLid-arm64
-	rm -f build/packages/DisplayLid-$(VERSION)-arm64.pkg build/packages/DisplayLid-Uninstaller-$(VERSION)-arm64.pkg build/packages/SHA256SUMS.txt
-
-VERSION := 1.0.0
-.PHONY: package
+VERSION := 1.1.0
+DMGBUILD ?= dmgbuild
+.PHONY: app dmg
 build/DisplayLid-arm64: src/main.m src/policy.h | build
 	$(CC) $(FLAGS) -arch arm64 -mmacosx-version-min=13.0 -fobjc-arc -framework Foundation -framework IOKit $< -o $@
 	/usr/bin/codesign --force --sign - --identifier local.displaylid.agent $@
 
-package: test build/DisplayLid-arm64
-	/bin/sh -n packaging/postinstall
-	/bin/sh packaging/build.sh $(VERSION)
+app: test build/DisplayLid-arm64
+	/bin/bash packaging/app.sh $(VERSION)
+
+dmg: app
+	/bin/bash packaging/dmg.sh $(VERSION) "$(DMGBUILD)"
+
+clean:
+	rm -f build/DisplayLid build/test-policy build/DisplayLid-arm64
+	rm -rf build/DisplayLid.app build/DisplayLid.iconset build/dist

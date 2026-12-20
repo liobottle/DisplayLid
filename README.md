@@ -14,15 +14,21 @@ MacBook 接上外接显示器后，即使用电池供电，也可以合盖继续
 > [!IMPORTANT]
 > 服务通过 `pmset` 控制**整台 Mac** 的睡眠。只要满足条件，开盖时也会生效，手动睡眠可能暂时不可用。它保留原来的闲置熄屏和锁屏时间。收进包里前请拔掉显示器或扩展坞，确认 Mac 可以睡眠。
 
-## 直接安装
+## 拖拽安装
 
-**[下载 macOS 安装包](https://github.com/liobottle/DisplayLid/releases/download/v1.0.0/DisplayLid-1.0.0-arm64.pkg)** · [卸载包](https://github.com/liobottle/DisplayLid/releases/download/v1.0.0/DisplayLid-Uninstaller-1.0.0-arm64.pkg) · [版本说明和校验值](https://github.com/liobottle/DisplayLid/releases/tag/v1.0.0)
+**[下载 DisplayLid 1.1.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.1.0/DisplayLid-1.1.0-arm64.dmg)** · [发布说明与 SHA-256 校验值](https://github.com/liobottle/DisplayLid/releases/tag/v1.1.0)
 
-安装包面向 Apple 芯片 MacBook，最低系统版本为 macOS 13。先卸载旧版本，登录要使用的账户，双击安装包并按提示授权。安装器提供简体中文和英文。服务安装后自动在后台运行，无需 Xcode、终端或重启，也没有应用图标。
+适用于 Apple 芯片 MacBook，最低系统版本为 macOS 13。应用提供简体中文和英文，无需 Xcode 和终端。
 
-两个包均未经 Developer ID 签名或 Apple 公证，macOS 可能会拦截。请核对来源和校验值，参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。若无法确认来源，请勿安装。
+1. 打开 DMG，把 **DisplayLid** 拖到右侧的「应用程序」，保留原文件名，然后推出磁盘映像。
+2. 从「应用程序」打开 DisplayLid，点「启用」并在系统弹窗里授权。服务以 root 身份运行，随系统启动。已安装 v1.0.0 的用户可以直接管理现有服务。
+3. 点菜单栏的显示器图标查看供电、外接屏和睡眠状态。接好显示器和键鼠，拔掉充电器，再合盖测试。重新登录后如需显示菜单图标，再次打开应用即可。
 
-接好外接屏和键鼠，拔掉充电器，合盖测试。需要移除时，请开盖运行 **DisplayLid-Uninstaller**，在系统安装器里点按“安装”即可执行卸载。下面的编译步骤仅供希望从源码安装或检查硬件状态的用户使用。
+此版本未经 Developer ID 签名或 Apple 公证，macOS 可能会拦截。请核对来源和校验值，参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。若无法确认来源，请勿安装。
+
+### 卸载
+
+退出菜单栏应用不会停止服务。先开盖，点菜单栏的显示器图标，选**「停用并移除服务」**并授权。确认服务已移除后，退出应用，将 DisplayLid 移到废纸篓。若已删除应用，可重新拖入应用后再移除服务。
 
 ## 从源码检查兼容性
 
@@ -58,7 +64,7 @@ make status
 
 在电池供电且符合条件时，确认 `sleepDisabled=1 owned=1`。合盖测试外接屏，再打开盖子，拔掉显示器，等几秒运行 `make status`。正常应看到 `external=0 sleepDisabled=0 owned=0`，各字段之间可能有其他读数。
 
-服务随系统启动，仅为安装时的桌面用户启用。它不联网，不修改 sudoers。更新前请先用原版本卸载，避免多份服务同时控制同一个开关。
+服务随系统启动，仅为安装时的桌面用户启用。它不联网，不修改 sudoers。请避免同时运行多份防睡眠服务。
 
 ## 命令行卸载与故障恢复
 
@@ -88,9 +94,15 @@ sudo pmset -a disablesleep 0
 
 [自动测试](tests/policy.c)覆盖 33,372 组输入和断开、重连、开盖、恢复等状态切换。测试不会更改电源设置，也无法代替真机合盖测试。
 
-## 构建安装包
+## 构建 DMG
 
-运行 `make package`，在 `build/packages/` 中获取安装包、卸载包和 SHA-256 校验文件。构建过程不会安装服务。[打包脚本](packaging/build.sh)会解包比对可执行文件、安装脚本和双语资源。
+在 Apple 芯片 Mac 上安装 Xcode 后运行以下命令。镜像和校验文件位于 `build/dist/`。
+
+```sh
+python3 -m venv build/tools
+build/tools/bin/pip install -r packaging/requirements.txt
+make dmg DMGBUILD=build/tools/bin/dmgbuild
+```
 
 ## 许可证
 

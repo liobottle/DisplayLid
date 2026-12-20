@@ -1,0 +1,40 @@
+name: DisplayLid DMG
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  dmg:
+    runs-on: macos-15
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and inspect disk image
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg-tools"
+          "$RUNNER_TEMP/dmg-tools/bin/pip" install -r packaging/requirements.txt
+          make dmg DMGBUILD="$RUNNER_TEMP/dmg-tools/bin/dmgbuild"
+          version=$(awk '/^VERSION := / { print $3 }' Makefile)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Copy application and test service lifecycle
+        run: /bin/bash packaging/test-app.sh "$VERSION"
+      - name: Publish a tagged DMG and verify the download
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          file="DisplayLid-$VERSION-arm64.dmg"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "DisplayLid $VERSION · Mac 菜单栏应用 / Menu Bar App" \
+            --notes-file "packaging/release-$VERSION.md" \
+            "build/dist/$file" build/dist/SHA256SUMS.txt
+          gh release download "$GITHUB_REF_NAME" --dir build/download
+          (cd build/download && shasum -a 256 -c SHA256SUMS.txt)
+          cmp "build/download/$file" "build/dist/$file"

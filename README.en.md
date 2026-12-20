@@ -14,15 +14,21 @@ Use a MacBook with the lid closed and an external monitor on battery power. Disp
 > [!IMPORTANT]
 > The `pmset` override affects the entire Mac, including while the lid is open. Manual sleep may be temporarily unavailable. Idle display and lock timers remain unchanged. Disconnect the monitor or dock and check that sleep is available before packing the Mac away.
 
-## Download and install
+## Drag to install
 
-**[Download the macOS installer](https://github.com/liobottle/DisplayLid/releases/download/v1.0.0/DisplayLid-1.0.0-arm64.pkg)** · [Uninstaller](https://github.com/liobottle/DisplayLid/releases/download/v1.0.0/DisplayLid-Uninstaller-1.0.0-arm64.pkg) · [Release notes and checksums](https://github.com/liobottle/DisplayLid/releases/tag/v1.0.0)
+**[Download DisplayLid 1.1.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.1.0/DisplayLid-1.1.0-arm64.dmg)** · [Release notes and SHA-256 checksum](https://github.com/liobottle/DisplayLid/releases/tag/v1.1.0)
 
-The packages target Apple Silicon MacBooks running macOS 13 or later. Remove previous versions, sign in as the intended desktop user, double-click the installer and approve installation. The installer supports English and Simplified Chinese. The service runs in the background without an app icon. No Xcode, Terminal or restart is required.
+For Apple Silicon MacBooks running macOS 13 or later. Available in English and Simplified Chinese. No Xcode or Terminal required.
 
-Neither package has a Developer ID signature or Apple notarization. macOS may block them. Check the source and checksums and review [Apple’s safety guidance](https://support.apple.com/en-us/102445). Do not install if you cannot establish trust.
+1. Open the DMG, drag **DisplayLid** to **Applications** without renaming it, then eject the disk image.
+2. Open DisplayLid from Applications, choose **Enable** and approve the administrator prompt. The service runs as root at startup. If you installed v1.0.0, the app can manage the existing service directly.
+3. Click the display icon in the menu bar to check your monitor, power source and sleep status. Connect your monitor, keyboard and pointing device, unplug the charger and test with the lid closed. Reopen the app after logging in to show the menu icon again.
 
-Connect a monitor, keyboard and pointing device, unplug the charger and test with the lid closed. To remove the service, open the lid, run **DisplayLid-Uninstaller** and click **Install** to execute the removal script. The rest of this guide is for building from source and checking hardware.
+This build has no Developer ID signature or Apple notarization. macOS may block it. Check the source and checksum and review [Apple’s safety guidance](https://support.apple.com/en-us/102445). Do not install if you cannot establish trust.
+
+### Uninstall
+
+Quitting the menu leaves the service running. Open the lid, click the display icon, choose **Disable and remove service** and approve the prompt. After removal, quit the app and move DisplayLid to the Trash. If you deleted the app first, copy it back to remove the service.
 
 ## Check compatibility from source
 
@@ -56,7 +62,7 @@ make status
 
 On battery, look for `eligible=1 sleepDisabled=1 owned=1`. Close the lid and check the external display. Open the lid, unplug the monitor, wait a few seconds and run `make status` again. Check that `external`, `sleepDisabled` and `owned` are all zero.
 
-The daemon starts at boot and activates only for the installing desktop user. It uses no network services and makes no sudoers changes. Uninstall an existing version before upgrading.
+The daemon starts at boot and activates only for the installing desktop user. It uses no network services and makes no sudoers changes. Avoid running multiple sleep managers at once.
 
 ## Command-line uninstall and recovery
 
@@ -86,9 +92,15 @@ The [policy](src/policy.h) first releases its override on disconnect. If two con
 
 [Tests](tests/policy.c) cover 33,372 input combinations and transitions including unplug, reconnect, lid opening and recovery. They do not change power settings. Verify closed-lid behavior on real hardware before relying on it.
 
-## Build the packages
+## Build the DMG
 
-Run `make package` to create both packages and a SHA-256 checksum file in `build/packages/`. The [build script](packaging/build.sh) expands each package and compares its binary, scripts and localized resources without installing the service.
+Run on an Apple Silicon Mac with Xcode. The image and checksum are written to `build/dist/`.
+
+```sh
+python3 -m venv build/tools
+build/tools/bin/pip install -r packaging/requirements.txt
+make dmg DMGBUILD=build/tools/bin/dmgbuild
+```
 
 ## License
 

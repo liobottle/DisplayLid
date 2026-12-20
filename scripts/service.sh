@@ -65,14 +65,14 @@ remove_service() {
 }
 
 install_service() {
-    uid=${SUDO_UID:-}
+    uid=$2
     case "$uid" in ''|0|*[!0-9]*) fail "Run make install as your desktop user." ;; esac
     [ "$uid" = "$(stat -f %u /dev/console)" ] || fail "Install from the active desktop account."
     preflight
     umask 077
     tmp=$(mktemp -d /private/var/root/DisplayLid.XXXXXXXX)
     trap 'rm -f "$tmp/tool" "$tmp/job"; rmdir "$tmp"' EXIT
-    install -m 755 -o root -g wheel build/DisplayLid "$tmp/tool"
+    install -m 755 -o root -g wheel "$3" "$tmp/tool"
     [ "$(shasum -a 256 "$tmp/tool" | cut -d' ' -f1)" = "$1" ] || fail "Build changed during install."
     render "$uid" > "$tmp/job"
     plutil -lint "$tmp/job"
@@ -114,9 +114,13 @@ case "${1:-}" in
         fi
         exec sudo /bin/sh "$0" uninstall-root
         ;;
+    install-app)
+        [ "$(id -u)" = 0 ] || fail "Administrator privileges required."
+        install_service "$2" "$3" Helpers/DisplayLidAgent
+        ;;
     install-root|uninstall-root)
         [ "$(id -u)" = 0 ] || fail "Administrator privileges required."
-        if [ "$1" = install-root ]; then install_service "$2"; else remove_service; fi
+        if [ "$1" = install-root ]; then install_service "$2" "${SUDO_UID:-}" build/DisplayLid; else remove_service; fi
         ;;
     *) fail "Use make test, make status, make install or make uninstall." ;;
 esac
