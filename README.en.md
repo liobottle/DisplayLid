@@ -2,29 +2,53 @@
 
 English · [中文](README.md) · [GPL-3.0-only](LICENSE)
 
-Use a MacBook with the lid closed and an external monitor on battery power. DisplayLid restores normal sleep when the last external monitor disconnects. If the lid stays closed, it also requests sleep after confirming the disconnection.
+Use a MacBook with the lid closed on battery power. **While a monitor is connected, keep your idle display timers or set both to Never.** DisplayLid restores normal sleep when the last external monitor disconnects. If the lid stays closed, it also requests sleep after confirming the disconnection.
 
-| Condition | Behavior |
+**[Download DisplayLid 1.2.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/DisplayLid-1.2.0-arm64.dmg)** · [SHA-256 checksum](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt)
+
+| Condition | System sleep policy |
 | --- | --- |
 | Physical monitor connected, running on battery | Inhibit system sleep before the lid closes |
 | Charger or USB-C monitor provides power | Leave sleep to macOS |
 | Monitor unplugged, user switched or logged out | Release the override |
 | Battery at 5% or below, serious thermal pressure or unknown input | Release the override |
 
+> [!NOTE]
+> The service runs as root at startup. Its `pmset` override affects the entire Mac, including while the lid is open. Manual sleep may be temporarily unavailable. Idle display timers are preserved by default. Disconnect the monitor or dock and check that sleep is available before packing the Mac away.
+
+## Drag to install or upgrade
+
+For Apple Silicon MacBooks running macOS 13 or later. Available in English and Simplified Chinese.
+
+This build has no Developer ID signature or Apple notarization. Check the source and [checksum](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt) before installing. If you cannot verify the source, do not proceed. See [Apple’s safety guidance](https://support.apple.com/en-us/102445).
+
+1. Open the DMG and drag **DisplayLid** into **Applications** without renaming it. If upgrading, open the lid and quit the previous menu app before replacing it.
+2. Eject the disk image and open DisplayLid from Applications.
+
 > [!IMPORTANT]
-> The `pmset` override affects the entire Mac, including while the lid is open. Manual sleep may be temporarily unavailable. Idle display and lock timers remain unchanged. Disconnect the monitor or dock and check that sleep is available before packing the Mac away.
+> **If macOS blocks the first launch, allow DisplayLid once.** If macOS cannot verify the developer, check the download source and checksum first.
+>
+> **System Settings → Privacy & Security → Security → Find DisplayLid → Click Open Anyway**
+>
+> Confirm when prompted. You normally only need to do this once per version.
 
-## Drag to install
+3. Choose **Enable** for a new installation. If upgrading from 1.0 or 1.1, keep the lid open and click **Update**. If you dismissed the prompt, choose **Update background service** from the menu. Approve the administrator prompt.
+4. Connect a physical monitor, keyboard and pointing device, then disconnect the charger. Click the display icon in the menu bar. Once it shows **Keeping Mac awake**, you can close the lid. Reopen the app after logging in if the icon is missing.
 
-**[Download DisplayLid 1.1.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.1.0/DisplayLid-1.1.0-arm64.dmg)** · [Release notes and SHA-256 checksum](https://github.com/liobottle/DisplayLid/releases/tag/v1.1.0)
+## Idle display timers · v1.2.0
 
-For Apple Silicon MacBooks running macOS 13 or later. Available in English and Simplified Chinese. No Xcode or Terminal required.
+Click the display icon in the menu bar and look under **Turn display off when idle · Monitor connected**.
 
-1. Open the DMG, drag **DisplayLid** to **Applications** without renaming it, then eject the disk image.
-2. Open DisplayLid from Applications, choose **Enable** and approve the administrator prompt. The service runs as root at startup. If you installed v1.0.0, the app can manage the existing service directly.
-3. Click the display icon in the menu bar to check your monitor, power source and sleep status. Connect your monitor, keyboard and pointing device, unplug the charger and test with the lid closed. Reopen the app after logging in to show the menu icon again.
+| Option | Physical monitor connected | Last monitor disconnected |
+| --- | --- | --- |
+| **Keep original settings** (default) | Use the battery and power adapter timers from System Settings → Lock Screen | No change |
+| **Never on battery and power adapter** | Save each timer and set both to Never | Restore each timer and reapply Never at the next connection |
 
-This build has no Developer ID signature or Apple notarization. macOS may block it. Check the source and checksum and review [Apple’s safety guidance](https://support.apple.com/en-us/102445). Do not install if you cannot establish trust.
+For example, if the Mac normally turns off its display after 2 minutes on battery and 1 hour on power, both timers show Never while connected. Disconnect the last monitor or select **Keep original settings** to restore 2 minutes and 1 hour respectively.
+
+If a USB-C monitor powers the Mac, the Never option still applies and macOS manages system sleep. Switching users, logging out or disabling the service also restores both timers. The menu shows the current values.
+
+The timers also affect the built-in display when the lid is open. They do not change the lid policy, screen saver or password delay. Keeping displays on uses more power and may delay a lock triggered by display sleep. Lock the Mac manually when stepping away.
 
 ### Uninstall
 
@@ -44,11 +68,12 @@ make status
 A typical reading on battery power before installation looks like this.
 
 ```text
-external=1 ac=0 battery=80 lidClosed=0 hot=0 console=1 eligible=1 sleepDisabled=0 owned=0
+external=1 ac=0 battery=80 lidClosed=0 hot=0 console=1 eligible=1 sleepDisabled=0 owned=0 displayMode=-1 displayBackup=0
 ```
 
 - Verify that `external` changes from `1` to `0` when you unplug the monitor. Stop here if it does not.
 - A USB-C display that powers the Mac can produce `ac=1`. A value of `-1` means a reading is unavailable.
+- `displayMode` is 0 for original timers, 1 for Never and -1 when unavailable. `displayBackup=1` indicates saved timers awaiting restoration.
 - `eligible` reports whether the calling desktop user meets the activation criteria. `sleepDisabled` reports the kernel flag. `owned` indicates a pending restoration recorded by this service. If sleep is already disabled by another tool, stop that tool first.
 
 ## Install from source and verify
@@ -89,6 +114,8 @@ The [policy](src/policy.h) first releases its override on disconnect. If two con
 | `/Library/PrivilegedHelperTools/local.displaylid.agent` | Executable running as root |
 | `/Library/LaunchDaemons/local.displaylid.agent.plist` | Launch configuration and installer UID |
 | `/private/var/db/local.displaylid.agent.active` | Pending restoration marker for restart and uninstall |
+| `/private/var/db/local.displaylid.agent.mode` | Single-byte setting owned by the installing user |
+| `/private/var/db/local.displaylid.agent.timers` | Saved display timers for recovery, removed after restoration |
 
 [Tests](tests/policy.c) cover 33,372 input combinations and transitions including unplug, reconnect, lid opening and recovery. They do not change power settings. Verify closed-lid behavior on real hardware before relying on it.
 

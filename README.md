@@ -2,29 +2,53 @@
 
 [English](README.en.md) · 中文 · [GPL-3.0-only](LICENSE)
 
-MacBook 接上外接显示器后，即使用电池供电，也可以合盖继续工作。拔掉最后一台外接显示器，DisplayLid 会恢复系统睡眠。如果这时盖子仍然合着，它还会在确认断开后请求 Mac 睡眠。
+MacBook 不插电也能合盖使用外接屏。**连接外接屏时，可保留原来的熄屏时间，也可让电池和接电两种模式都永不自动熄屏。** 拔掉最后一台外接显示器，DisplayLid 会恢复系统睡眠。如果这时盖子仍然合着，它还会在确认断开后请求 Mac 睡眠。
 
-| 当前状态 | DisplayLid 的操作 |
+**[下载 DisplayLid 1.2.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/DisplayLid-1.2.0-arm64.dmg)** · [SHA-256 校验值](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt)
+
+| 当前状态 | 系统睡眠策略 |
 | --- | --- |
 | 电池供电、实体外接屏在线 | 提前暂停系统睡眠，合盖后继续使用外接屏 |
 | 接入充电器或由显示器供电 | 交回 macOS 管理 |
 | 拔掉外接屏、切换用户或退出登录 | 撤销自身设置的防睡眠开关 |
 | 电量 ≤ 5%、系统报告严重过热或状态无法确认 | 停止阻止睡眠 |
 
+> [!NOTE]
+> 后台服务以 root 身份随系统启动，通过 `pmset` 控制**整台 Mac** 的睡眠。只要满足条件，开盖时也会生效，手动睡眠可能暂时不可用。默认保留闲置熄屏时间。收进包里前请拔掉显示器或扩展坞，确认 Mac 可以睡眠。
+
+## 拖拽安装与升级
+
+适用于搭载 Apple 芯片的 MacBook，要求 macOS 13 或更高版本。支持简体中文和英文。
+
+本版未经 Developer ID 签名或 Apple 公证。请先核对来源和[校验值](https://github.com/liobottle/DisplayLid/releases/download/v1.2.0/SHA256SUMS.txt)，无法确认可信时请勿安装。可参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。
+
+1. 打开 DMG，把 **DisplayLid** 拖到右侧的「应用程序」，保留原文件名。升级时请先开盖，退出旧版菜单栏应用，再替换。
+2. 推出磁盘映像，从「应用程序」打开 DisplayLid。
+
 > [!IMPORTANT]
-> 服务通过 `pmset` 控制**整台 Mac** 的睡眠。只要满足条件，开盖时也会生效，手动睡眠可能暂时不可用。它保留原来的闲置熄屏和锁屏时间。收进包里前请拔掉显示器或扩展坞，确认 Mac 可以睡眠。
+> **首次打开被拦截时，请手动允许一次。** 如果 macOS 提示无法验证开发者，请先核对下载来源和校验值。
+>
+> **系统设置 → 隐私与安全性 → 安全性 → 找到 DisplayLid → 点按「仍要打开」**
+>
+> 按提示确认。同一版本通常只需操作一次。
 
-## 拖拽安装
+3. 首次安装请选择「启用」。从 1.0 或 1.1 升级时，请保持开盖并点「更新」。若之前取消，可在菜单栏选择「更新后台服务」。按系统提示完成管理员授权。
+4. 接好实体外接屏和键鼠，用电池供电。点菜单栏的显示器图标，看到「正在阻止系统睡眠」后即可合盖。重新登录后如需显示图标，再次打开应用即可。
 
-**[下载 DisplayLid 1.1.0 · DMG](https://github.com/liobottle/DisplayLid/releases/download/v1.1.0/DisplayLid-1.1.0-arm64.dmg)** · [发布说明与 SHA-256 校验值](https://github.com/liobottle/DisplayLid/releases/tag/v1.1.0)
+## 连接外接屏时的显示器计时 · v1.2.0
 
-适用于 Apple 芯片 MacBook，最低系统版本为 macOS 13。应用提供简体中文和英文，无需 Xcode 和终端。
+点菜单栏的显示器图标，在「连接外接屏时 · 不活跃时关闭显示器」下选择。
 
-1. 打开 DMG，把 **DisplayLid** 拖到右侧的「应用程序」，保留原文件名，然后推出磁盘映像。
-2. 从「应用程序」打开 DisplayLid，点「启用」并在系统弹窗里授权。服务以 root 身份运行，随系统启动。已安装 v1.0.0 的用户可以直接管理现有服务。
-3. 点菜单栏的显示器图标查看供电、外接屏和睡眠状态。接好显示器和键鼠，拔掉充电器，再合盖测试。重新登录后如需显示菜单图标，再次打开应用即可。
+| 选项 | 连接实体外接屏时 | 拔掉最后一台外接屏后 |
+| --- | --- | --- |
+| **保留原设置**（默认） | 沿用「系统设置 → 锁屏」中的电池和接电计时 | 保留原设置 |
+| **电池和电源适配器均设为“永不”** | 分别保存两个原值，再把两项都设为「永不」 | 分别恢复两个原值，下次连接时再次设为「永不」 |
 
-此版本未经 Developer ID 签名或 Apple 公证，macOS 可能会拦截。请核对来源和校验值，参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。若无法确认来源，请勿安装。
+例如，电池原设 2 分钟、接电原设 1 小时。选「永不」后，两项在外接屏连接期间都显示「永不」。拔屏或切回「保留原设置」后，电池恢复为 2 分钟，接电恢复为 1 小时。
+
+显示器通过 USB-C 供电时，常亮选项仍然生效，系统睡眠由 macOS 管理。切换用户、退出登录或停用服务也会恢复计时。菜单会显示当前值。
+
+这两项闲置熄屏计时也影响开盖时的内置屏。它们不改变合盖策略、屏保或密码等待时间。常亮会增加耗电，也可能推迟由熄屏触发的锁定。离开电脑时请主动锁屏。
 
 ### 卸载
 
@@ -46,10 +70,11 @@ make status
 拔掉充电器后，理想结果如下。电量、盖子状态等数值以本机为准。
 
 ```text
-external=1 ac=0 battery=80 lidClosed=0 hot=0 console=1 eligible=1 sleepDisabled=0 owned=0
+external=1 ac=0 battery=80 lidClosed=0 hot=0 console=1 eligible=1 sleepDisabled=0 owned=0 displayMode=-1 displayBackup=0
 ```
 
 - `external=1` 表示检测到实体外接屏。拔屏再检查一次，应该变为 `0`。若不变，先不要安装。
+- `displayMode` 为 0 表示保留原设置，1 表示永不，-1 表示尚未安装服务或无法读取。`displayBackup=1` 表示已保存待恢复的两个计时。
 - `eligible=1` 表示当前用户满足启用条件。硬件读数为 `-1` 表示无法确认。
 - `sleepDisabled` 是系统实际开关，`owned` 表示本服务是否记录了需要撤销的更改。若前者为 1、后者为 0，请检查其他防睡眠工具。
 
@@ -91,6 +116,8 @@ sudo pmset -a disablesleep 0
 | `/Library/PrivilegedHelperTools/local.displaylid.agent` | 以 root 身份运行的本地程序 |
 | `/Library/LaunchDaemons/local.displaylid.agent.plist` | launchd 启动配置和安装用户编号 |
 | `/private/var/db/local.displaylid.agent.active` | 记录待恢复的更改，供重启或卸载时检查 |
+| `/private/var/db/local.displaylid.agent.mode` | 安装用户选择的显示器模式 |
+| `/private/var/db/local.displaylid.agent.timers` | 待恢复的电池和接电计时，恢复后删除 |
 
 [自动测试](tests/policy.c)覆盖 33,372 组输入和断开、重连、开盖、恢复等状态切换。测试不会更改电源设置，也无法代替真机合盖测试。
 

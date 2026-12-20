@@ -9,7 +9,9 @@ label=local.displaylid.agent
 tool=/Library/PrivilegedHelperTools/$label
 job=/Library/LaunchDaemons/$label.plist
 marker=/private/var/db/$label.active
-[[ ! -e "$app" && ! -e "$tool" && ! -e "$job" && ! -e "$marker" ]]
+mode=/private/var/db/$label.mode
+timers=/private/var/db/$label.timers
+[[ ! -e "$app" && ! -e "$tool" && ! -e "$job" && ! -e "$marker" && ! -e "$mode" && ! -e "$timers" ]]
 owner=$(stat -f %u /dev/console)
 [[ "$owner" -ge 500 && "$owner" = "$(id -u)" ]]
 mount=$(mktemp -d)
@@ -33,9 +35,11 @@ sudo /bin/sh "$script" install-app "$digest" "$owner"
 [[ "$(plutil -extract ProgramArguments.2 raw "$job")" == "$owner" ]]
 cmp "$tool" Helpers/DisplayLidAgent
 sudo launchctl print "system/$label" | grep 'state = running'
-"$tool" --status
+[[ "$(stat -f %u "$mode")" == "$owner" ]]
+"$tool" --status | grep 'displayMode=0 displayBackup=0'
+"$tool" --display-mode keep
 remove
 trap - EXIT
-[[ ! -e "$tool" && ! -e "$job" && ! -e "$marker" ]]
+[[ ! -e "$tool" && ! -e "$job" && ! -e "$marker" && ! -e "$mode" && ! -e "$timers" ]]
 if sudo launchctl print "system/$label" >/dev/null 2>&1; then exit 1; fi
 echo "Verified copy, both languages, installation, launch and removal."

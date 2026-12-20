@@ -9,13 +9,17 @@ all: $(BIN)
 build:
 	mkdir -p build
 
-$(BIN): src/main.m src/policy.h | build
+$(BIN): src/main.m src/policy.h src/display.inc src/display.h | build
 	$(CC) $(FLAGS) -fobjc-arc -framework Foundation -framework IOKit $< -o $@
 
 build/test-policy: tests/policy.c src/policy.h | build
 	$(CC) $(FLAGS) -Isrc $< -o $@
 
-test: $(BIN) build/test-policy
+build/test-display: tests/display.c src/display.h src/policy.h | build
+	$(CC) $(FLAGS) -Isrc $< -o $@
+
+test: $(BIN) build/test-policy build/test-display
+	./build/test-display
 	./build/test-policy
 	/bin/sh -n scripts/service.sh
 	/bin/sh scripts/service.sh check
@@ -29,10 +33,10 @@ install: test
 uninstall:
 	/bin/sh scripts/service.sh uninstall
 
-VERSION := 1.1.0
+VERSION := 1.2.0
 DMGBUILD ?= dmgbuild
 .PHONY: app dmg
-build/DisplayLid-arm64: src/main.m src/policy.h | build
+build/DisplayLid-arm64: src/main.m src/policy.h src/display.inc src/display.h | build
 	$(CC) $(FLAGS) -arch arm64 -mmacosx-version-min=13.0 -fobjc-arc -framework Foundation -framework IOKit $< -o $@
 	/usr/bin/codesign --force --sign - --identifier local.displaylid.agent $@
 
@@ -43,5 +47,5 @@ dmg: app
 	/bin/bash packaging/dmg.sh $(VERSION) "$(DMGBUILD)"
 
 clean:
-	rm -f build/DisplayLid build/test-policy build/DisplayLid-arm64
+	rm -f build/DisplayLid build/test-policy build/test-display build/DisplayLid-arm64
 	rm -rf build/DisplayLid.app build/DisplayLid.iconset build/dist

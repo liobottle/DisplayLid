@@ -111,29 +111,64 @@ static Sample sample(uid_t owner) {
 }
 
 // Never pass shell input to pmset. Bound its runtime so restoration can retry.
+static bool executePM(char *args[], char *output, size_t capacity) {
+    char *env[] = {"PATH=/usr/bin:/bin:/usr/sbin:/sbin", NULL};
+    pid_t pid;
+    int fds[2] = {-1, -1};
+    posix_spawn_file_actions_t files;
+    if (posix_spawn_file_actions_init(&files)) return false;
+    bool ok = !output || (pipe(fds) == 0 &&
+        !posix_spawn_file_actions_adddup2(&files, fds[1], STDOUT_FILENO) &&
+        !posix_spawn_file_actions_addclose(&files, fds[0]) &&
+        !posix_spawn_file_actions_addclose(&files, fds[1]));
+    ok = ok && !posix_spawn(&pid, args[0], &files, NULL, args, env);
+    posix_spawn_file_actions_destroy(&files);
+    if (fds[1] >= 0) close(fds[1]);
+    if (!ok) {
+        if (fds[0] >= 0) close(fds[0]);
+        return false;
+    }
+    // pmset -g custom is a small report. Bound both wait time and output.
+    for (int i = 0; i < 50; i++) {
+        int status;
+        pid_t result = waitpid(pid, &status, WNOHANG);
+        if (result == pid) {
+            ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+            if (output) {
+                size_t n = 0;
+                while (n < capacity - 1) {
+                    ssize_t r = read(fds[0], output + n, capacity - n - 1);
+                    if (r < 0 && errno == EINTR) continue;
+                    if (r <= 0) { if (r < 0) ok = false; break; }
+                    n += r;
+                }
+                output[n] = 0;
+                close(fds[0]);
+                if (n == capacity - 1) ok = false;
+            }
+            return ok;
+        }
+        if (result < 0 && errno != EINTR) {
+            if (output) close(fds[0]);
+            return false;
+        }
+        usleep(50000);
+    }
+    if (output) close(fds[0]);
+    kill(pid, SIGKILL);
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
+    return false;
+}
+
+#include "display.inc"
+
 static bool runPM(Action action) {
     char *args[] = {"/usr/bin/pmset", "-a", "disablesleep", action == Inhibit ? "1" : "0", NULL};
     if (action == SleepNow) {
         args[1] = "sleepnow";
         args[2] = NULL;
     }
-    char *env[] = {"PATH=/usr/bin:/bin:/usr/sbin:/sbin", NULL};
-    pid_t pid;
-    if (posix_spawn(&pid, args[0], NULL, NULL, args, env))
-        return false;
-    for (int i = 0; i < 50; i++) {
-        int status;
-        pid_t result = waitpid(pid, &status, WNOHANG);
-        if (result == pid)
-            return WIFEXITED(status) && WEXITSTATUS(status) == 0;
-        if (result < 0 && errno != EINTR)
-            return false;
-        usleep(50000);
-    }
-    kill(pid, SIGKILL);
-    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {
-    }
-    return false;
+    return executePM(args, NULL, 0);
 }
 
 static bool owned(void) { return access(MARKER, F_OK) == 0; }
@@ -168,9 +203,19 @@ static int serve(uid_t owner) {
     signal(SIGINT, stop);
     signal(SIGHUP, stop);
     Policy policy = {0};
+    unsigned refresh = 0;
     while (!stopping) {
         @autoreleasepool {
             Sample s = sample(owner);
+            bool active = keepDisplayOn(s, modeForUser(owner, -1) == 1);
+            if (!active || refresh == 0) {
+                if (syncTimers(active)) {
+                    refresh = active ? 19 : 0;
+                } else {
+                    os_log_error(OS_LOG_DEFAULT, "Could not verify display timers, will retry");
+                    refresh = active ? 3 : 0;
+                }
+            } else refresh--;
             switch (decide(&policy, s, owned())) {
             case Inhibit:
                 if (!stopping && !apply(Inhibit))
@@ -190,19 +235,32 @@ static int serve(uid_t owner) {
         if (!stopping)
             usleep(750000);
     }
+    for (int i = 0; i < 3 && hasBackup(); i++) syncTimers(false);
     for (int attempt = 0; attempt < 3 && owned(); attempt++)
         apply(Restore);
-    return owned() ? 1 : 0;
+    return owned() || hasBackup() ? 1 : 0;
 }
 
 int main(int argc, char **argv) {
     @autoreleasepool {
+        if (argc == 2 && strcmp(argv[1], "--timers") == 0) {
+            Timers t;
+            if (!readTimers(&t)) return 1;
+            printf("battery=%d ac=%d\n", t.battery, t.ac);
+            return 0;
+        }
+        if (argc == 2 && geteuid() == 0 && strcmp(argv[1], "--restore-display") == 0)
+            return syncTimers(false) ? 0 : 1;
+        if (argc == 3 && strcmp(argv[1], "--display-mode") == 0) {
+            int mode = !strcmp(argv[2], "never") ? 1 : !strcmp(argv[2], "keep") ? 0 : -1;
+            return mode >= 0 && modeForUser(getuid(), mode) == mode ? 0 : 1;
+        }
         if (argc == 2 && strcmp(argv[1], "--status") == 0) {
             Sample s = sample(getuid());
             printf("external=%d ac=%d battery=%d lidClosed=%d hot=%d console=%d "
-                   "eligible=%d sleepDisabled=%d owned=%d\n",
+                   "eligible=%d sleepDisabled=%d owned=%d displayMode=%d displayBackup=%d\n",
                    s.external, s.ac, s.battery, s.closed, s.hot, s.console, eligible(s), s.disabled,
-                   owned());
+                   owned(), modeForUser(getuid(), -1), hasBackup());
             return 0;
         }
         if (argc == 3 && geteuid() == 0 && strcmp(argv[1], "--serve") == 0) {

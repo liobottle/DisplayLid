@@ -7,6 +7,8 @@ label=local.displaylid.agent
 target=/Library/PrivilegedHelperTools/$label
 plist=/Library/LaunchDaemons/$label.plist
 marker=/private/var/db/$label.active
+mode=/private/var/db/$label.mode
+timers=/private/var/db/$label.timers
 
 fail() { echo "$*" >&2; exit 1; }
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
@@ -36,7 +38,7 @@ PLIST
 }
 
 preflight() {
-    for file in "$target" "$plist" "$marker" /Library/LaunchDaemons/*.DisplayLid.plist; do
+    for file in "$target" "$plist" "$marker" "$mode" "$timers" /Library/LaunchDaemons/*.DisplayLid.plist; do
         if exists "$file"; then fail "Existing DisplayLid file: $file. Uninstall its version first."; fi
     done
     if loaded; then fail "DisplayLid is already loaded."; fi
@@ -60,7 +62,10 @@ remove_service() {
             fail "Could not confirm sleep restoration. Marker retained. Retry uninstall."
         rm -f "$marker"
     fi
-    rm -f "$plist" "$target"
+    if exists "$timers"; then
+        "$target" --restore-display || fail "Could not restore display timers. Retry removal."
+    fi
+    rm -f "$mode" "$plist" "$target"
     echo "DisplayLid removed."
 }
 
@@ -68,18 +73,32 @@ install_service() {
     uid=$2
     case "$uid" in ''|0|*[!0-9]*) fail "Run make install as your desktop user." ;; esac
     [ "$uid" = "$(stat -f %u /dev/console)" ] || fail "Install from the active desktop account."
-    preflight
+    if [ "${4:-}" = upgrade ]; then
+        [ -x "$target" ] && [ -f "$plist" ] && ! exists "$mode" &&
+            [ "$(plutil -extract ProgramArguments.2 raw "$plist")" = "$uid" ] ||
+            fail "Only the original desktop user can upgrade an older service."
+    else
+        preflight
+    fi
     umask 077
     tmp=$(mktemp -d /private/var/root/DisplayLid.XXXXXXXX)
-    trap 'rm -f "$tmp/tool" "$tmp/job"; rmdir "$tmp"' EXIT
+    trap 'rm -f "$tmp/tool" "$tmp/job" "$tmp/mode"; rmdir "$tmp"' EXIT
     install -m 755 -o root -g wheel "$3" "$tmp/tool"
     [ "$(shasum -a 256 "$tmp/tool" | cut -d' ' -f1)" = "$1" ] || fail "Build changed during install."
     render "$uid" > "$tmp/job"
     plutil -lint "$tmp/job"
     chmod 644 "$tmp/job"
     [ -d /Library/PrivilegedHelperTools ] || mkdir -m 755 /Library/PrivilegedHelperTools
+    printf 0 > "$tmp/mode"
+    chown "$uid" "$tmp/mode"
+    if [ "${4:-}" = upgrade ]; then
+        "$tmp/tool" --status | grep -q 'lidClosed=0 ' || fail "Open the lid before upgrading."
+        remove_service
+        preflight
+    fi
     mv "$tmp/tool" "$target"
-    if ! mv "$tmp/job" "$plist"; then rm -f "$target"; fail "Could not install job."; fi
+    if ! mv "$tmp/mode" "$mode"; then rm -f "$target"; fail "Could not install preference."; fi
+    if ! mv "$tmp/job" "$plist"; then rm -f "$target" "$mode"; fail "Could not install job."; fi
     if ! launchctl bootstrap system "$plist"; then
         remove_service
         fail "Could not load the service."
@@ -102,21 +121,21 @@ case "${1:-}" in
         preflight
         reading=$(./build/DisplayLid --status)
         echo "$reading"
-        case "$reading" in *"=-1 "*) fail "Unknown hardware state. Check make status." ;; esac
+        case "${reading%%displayMode=*}" in *"=-1 "*) fail "Unknown hardware state. Check make status." ;; esac
         case "$reading" in external=1*) ;; *) fail "Connect a supported external display first." ;; esac
         digest=$(shasum -a 256 build/DisplayLid | cut -d' ' -f1)
         exec sudo /bin/sh "$0" install-root "$digest"
         ;;
     uninstall)
-        if ! exists "$target" && ! exists "$plist" && ! exists "$marker" && ! loaded; then
+        if ! exists "$target" && ! exists "$plist" && ! exists "$marker" && ! exists "$mode" && ! exists "$timers" && ! loaded; then
             echo "This version of DisplayLid is not installed."
             exit 0
         fi
         exec sudo /bin/sh "$0" uninstall-root
         ;;
-    install-app)
+    install-app|upgrade-app)
         [ "$(id -u)" = 0 ] || fail "Administrator privileges required."
-        install_service "$2" "$3" Helpers/DisplayLidAgent
+        install_service "$2" "$3" Helpers/DisplayLidAgent "${1%-app}"
         ;;
     install-root|uninstall-root)
         [ "$(id -u)" = 0 ] || fail "Administrator privileges required."
